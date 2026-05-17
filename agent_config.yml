@@ -1,0 +1,73 @@
+# Agent Configuration
+# Controls behavior of all agentic quality workflows
+
+snowflake:
+  database: OLIST_ANALYTICS
+  default_schema: DEV_MCDATA88_CORE
+  role: DBT_ROLE
+  warehouse: DBT_WH
+
+  # Maps dbt layer selectors to Snowflake schemas.
+  # The scanner resolves the correct schema per layer so staging,
+  # intermediate, and marts scans all hit the right tables.
+  schema_map:
+    staging: DEV_MCDATA88_STAGING
+    staging.olist: DEV_MCDATA88_STAGING
+    intermediate: DEV_MCDATA88_INTERMEDIATE
+    marts: DEV_MCDATA88_CORE
+    marts.core: DEV_MCDATA88_CORE
+    marts.marketing: DEV_MCDATA88_MARKETING
+    data_quality: DEV_MCDATA88_DATA_QUALITY
+
+quality_scanner:
+  null_threshold: 0.05
+  freshness_sla_hours: 24
+  cardinality_drift_pct: 0.10
+  layers:
+    - staging
+    - intermediate
+    - marts
+
+anomaly_detector:
+  lookback_days: 30
+  sensitivity: medium  # low | medium | high
+  methods:
+    - z_score
+    - iqr
+  date_column_candidates:
+    - created_at
+    - updated_at
+    - loaded_at
+    - event_timestamp
+
+test_writer:
+  auto_apply: false
+  test_types:
+    - not_null
+    - unique
+    - accepted_values
+    - relationships
+    - null_rate_below_threshold
+    - cardinality_stable
+  output_dir: output/generated_tests
+
+remediation:
+  mode: suggest  # suggest | apply
+  require_approval: true
+  max_auto_fixes_per_run: 5
+
+notifications:
+  slack_webhook: ${SLACK_WEBHOOK_URL}
+  channels:
+    high_severity: "#data-quality-alerts"
+    low_severity: "#data-quality-info"
+  notify_on:
+    - scan_complete
+    - anomaly_detected
+    - test_failure
+    - fix_applied
+
+omni:
+  workspace: your-workspace
+  dashboard_id: data-quality-scorecard
+  sync_results: true

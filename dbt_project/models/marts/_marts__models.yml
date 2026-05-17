@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: >
+      Order fact table with derived metrics. All columns are monitored
+      by the agentic quality pipeline.
+    columns:
+      - name: order_id
+        description: Primary key
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: FK to dim_customers
+        tests:
+          - not_null
+      - name: order_status
+        description: Current order status
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['pending', 'processing', 'shipped', 'delivered', 'cancelled']
+      - name: order_amount
+        description: Total order value in USD
+        tests:
+          - not_null
+          - null_rate_below_threshold:
+              threshold: 0.01
+      - name: order_size_bucket
+        description: Derived size classification
+        tests:
+          - accepted_values:
+              values: ['negative', 'zero', 'small', 'medium', 'large']
+          - cardinality_stable:
+              min_count: 4
+              max_count: 5
+      - name: days_to_fulfill
+        description: Days between creation and last update
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 365
+              row_condition: "order_status = 'delivered'"

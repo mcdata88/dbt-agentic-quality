@@ -1,0 +1,39 @@
+name: 'agentic_quality'
+version: '0.1.0'
+
+profile: 'agentic_quality'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  agentic_quality:
+    staging:
+      +schema: staging
+      +materialized: view
+      +tags: ['staging']
+    intermediate:
+      +schema: intermediate
+      +materialized: ephemeral
+      +tags: ['intermediate']
+    marts:
+      +schema: core
+      +materialized: table
+      +tags: ['marts']
+    data_quality:
+      +schema: data_quality
+      +materialized: table
+      +tags: ['quality', 'monitoring']
+
+vars:
+  quality_lookback_days: 30
+  null_threshold: 0.05
+  freshness_sla_hours: 24

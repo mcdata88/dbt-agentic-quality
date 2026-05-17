@@ -1,0 +1,64 @@
+# Omni Explore: Quality Metrics
+#
+# Self-service explore allowing stakeholders to slice quality
+# data by model, column, test type, date, and severity.
+
+explore: quality_metrics
+description: >
+  Explore data quality metrics across your analytics models.
+  Drill into null rates, test results, freshness, and anomalies.
+
+base_table: data_quality.qa_column_quality_scores
+
+joins:
+  - name: test_results
+    table: data_quality.qa_test_results_history
+    type: left
+    relationship: one_to_many
+    sql_on: >
+      ${quality_metrics.table_name} = ${test_results.model_name}
+      AND ${quality_metrics.column_name} = ${test_results.column_name}
+      AND ${quality_metrics.check_date} = DATE_TRUNC('day', ${test_results.executed_at})
+
+  - name: freshness
+    table: data_quality.qa_freshness_sla
+    type: left
+    relationship: one_to_one
+    sql_on: >
+      ${quality_metrics.table_name} = ${freshness.table_name}
+
+dimensions:
+  - name: database_name
+    sql: ${TABLE}.database_name
+    type: string
+  - name: schema_name
+    sql: ${TABLE}.schema_name
+    type: string
+  - name: table_name
+    sql: ${TABLE}.table_name
+    type: string
+  - name: column_name
+    sql: ${TABLE}.column_name
+    type: string
+  - name: data_type
+    sql: ${TABLE}.data_type
+    type: string
+  - name: check_date
+    sql: ${TABLE}.check_date
+    type: date
+
+measures:
+  - name: total_checks
+    sql: ${TABLE}.quality_check_id
+    type: count_distinct
+  - name: avg_null_rate
+    sql: ${TABLE}.null_rate
+    type: average
+    format: percent
+  - name: test_pass_rate
+    sql: ${test_results.is_passing}
+    type: average
+    format: percent
+  - name: anomaly_count
+    sql: ${TABLE}.anomaly_flag
+    type: sum

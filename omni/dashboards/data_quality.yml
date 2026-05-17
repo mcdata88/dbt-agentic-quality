@@ -1,0 +1,140 @@
+# Omni Dashboard: Data Quality Scorecard
+#
+# This YAML defines the Omni dashboard that visualizes quality
+# metrics from the DATA_QUALITY schema in Snowflake.
+#
+# Import into Omni via Settings → Dashboards → Import YAML
+
+title: Data Quality Scorecard
+description: >
+  Real-time data quality monitoring across all dbt models.
+  Powered by the agentic quality pipeline.
+
+refresh_interval: 30m
+
+filters:
+  - name: date_range
+    type: date_range
+    default: last_30_days
+  - name: layer
+    type: single_select
+    options: [staging, intermediate, marts, all]
+    default: marts
+  - name: severity
+    type: multi_select
+    options: [high, medium, low]
+    default: [high, medium]
+
+tiles:
+  # ── Row 1: KPI Cards ────────────────────────────────────────
+  - type: metric
+    title: Overall Quality Score
+    query: |
+      SELECT ROUND(AVG(composite_score), 1) AS score
+      FROM data_quality.qa_model_scores
+      WHERE check_date >= DATEADD('day', -7, CURRENT_DATE())
+    format: number
+    conditional_formatting:
+      - condition: ">= 90"
+        color: green
+      - condition: ">= 70"
+        color: yellow
+      - condition: "< 70"
+        color: red
+    width: 3
+
+  - type: metric
+    title: Test Pass Rate (7d)
+    query: |
+      SELECT
+        ROUND(SUM(is_passing)::FLOAT / COUNT(*) * 100, 1) AS pass_rate
+      FROM data_quality.qa_test_results_history
+      WHERE executed_at >= DATEADD('day', -7, CURRENT_DATE())
+    format: percent
+    width: 3
+
+  - type: metric
+    title: Active Anomalies
+    query: |
+      SELECT COUNT(*) AS anomaly_count
+      FROM data_quality.qa_anomalies
+      WHERE detected_at >= DATEADD('day', -1, CURRENT_DATE())
+        AND resolved_at IS NULL
+    format: number
+    width: 3
+
+  - type: metric
+    title: Sources Within SLA
+    query: |
+      SELECT
+        ROUND(SUM(IFF(sla_status = 'PASS', 1, 0))::FLOAT / COUNT(*) * 100, 1) AS sla_pct
+      FROM data_quality.qa_freshness_sla
+    format: percent
+    width: 3
+
+  # ── Row 2: Trends ───────────────────────────────────────────
+  - type: line_chart
+    title: Quality Score Trend
+    query: |
+      SELECT
+        check_date,
+        schema_name AS layer,
+        ROUND(AVG(composite_score), 1) AS avg_score
+      FROM data_quality.qa_model_scores
+      WHERE check_date >= :date_range_start
+      GROUP BY 1, 2
+      ORDER BY 1
+    x_axis: check_date
+    y_axis: avg_score
+    color: layer
+    width: 6
+
+  - type: bar_chart
+    title: Test Results by Day
+    query: |
+      SELECT
+        DATE_TRUNC('day', executed_at)::DATE AS test_date,
+        status,
+        COUNT(*) AS test_count
+      FROM data_quality.qa_test_results_history
+      WHERE executed_at >= :date_range_start
+      GROUP BY 1, 2
+      ORDER BY 1
+    x_axis: test_date
+    y_axis: test_count
+    color: status
+    stacked: true
+    width: 6
+
+  # ── Row 3: Detail Tables ────────────────────────────────────
+  - type: table
+    title: Flagged Columns
+    query: |
+      SELECT
+        table_name AS model,
+        column_name,
+        issue_type,
+        severity,
+        value,
+        detected_at
+      FROM data_quality.qa_flagged_columns
+      WHERE detected_at >= :date_range_start
+        AND severity IN (:severity)
+      ORDER BY severity DESC, detected_at DESC
+      LIMIT 50
+    width: 12
+
+  - type: heatmap
+    title: Freshness SLA Compliance
+    query: |
+      SELECT
+        table_name,
+        DATE_TRUNC('day', checked_at)::DATE AS check_date,
+        sla_status
+      FROM data_quality.qa_freshness_sla_history
+      WHERE checked_at >= :date_range_start
+      ORDER BY table_name, check_date
+    x_axis: check_date
+    y_axis: table_name
+    value: sla_status
+    width: 12

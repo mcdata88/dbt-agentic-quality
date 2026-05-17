@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "dbt-quality": {
+      "command": "node",
+      "args": ["./mcp_server/server.js"],
+      "env": {
+        "SNOWFLAKE_ACCOUNT": "${SNOWFLAKE_ACCOUNT}",
+        "SNOWFLAKE_USER": "${SNOWFLAKE_USER}",
+        "SNOWFLAKE_PASSWORD": "${SNOWFLAKE_PASSWORD}",
+        "SNOWFLAKE_ROLE": "${SNOWFLAKE_ROLE}",
+        "SNOWFLAKE_WAREHOUSE": "${SNOWFLAKE_WAREHOUSE}",
+        "SNOWFLAKE_DATABASE": "${SNOWFLAKE_DATABASE}",
+        "DBT_PROJECT_DIR": "./dbt_project",
+        "DBT_PROFILES_DIR": "~/.dbt"
+      }
+    }
+  }
+}

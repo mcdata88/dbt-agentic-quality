@@ -1,0 +1,19 @@
+{
+  "name": "dbt-quality-mcp-server",
+  "version": "0.1.0",
+  "description": "MCP server exposing dbt and Snowflake tools for agentic data quality",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "snowflake-sdk": "^1.12.0",
+    "zod": "^3.23.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

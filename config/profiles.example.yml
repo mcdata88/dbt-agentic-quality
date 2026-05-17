@@ -1,0 +1,27 @@
+# Copy to ~/.dbt/profiles.yml and fill in your credentials
+agentic_quality:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'DBT_ROLE') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'DBT_WH') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'ANALYTICS') }}"
+      schema: DEV
+      threads: 4
+      query_tag: "dbt_agentic_quality_dev"
+
+    prod:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
+      role: PROD_DBT_ROLE
+      warehouse: PROD_DBT_WH
+      database: ANALYTICS
+      schema: PROD
+      threads: 8
+      query_tag: "dbt_agentic_quality_prod"

@@ -1,0 +1,91 @@
+name: Nightly Data Quality Scan
+
+on:
+  schedule:
+    - cron: '0 6 * * *'  # 6 AM UTC daily
+  workflow_dispatch:       # Manual trigger
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+  SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+  SNOWFLAKE_ROLE: ${{ secrets.SNOWFLAKE_ROLE }}
+  SNOWFLAKE_WAREHOUSE: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+  SNOWFLAKE_DATABASE: ${{ secrets.SNOWFLAKE_DATABASE }}
+  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+jobs:
+  quality-scan:
+    name: Full Quality Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          cd mcp_server && npm install && cd ..
+          cd dbt_project && dbt deps && cd ..
+
+      - name: Configure dbt
+        run: |
+          mkdir -p ~/.dbt
+          cp config/profiles.example.yml ~/.dbt/profiles.yml
+
+      - name: Run dbt tests
+        run: |
+          cd dbt_project
+          dbt test --target prod 2>&1 | tee ../output/dbt_test_output.txt
+
+      - name: Run Quality Scanner
+        run: |
+          python agents/quality_scanner.py \
+            --target prod \
+            --layer marts \
+            --threshold 0.05
+
+      - name: Run Anomaly Detector
+        run: |
+          python agents/anomaly_detector.py \
+            --target prod \
+            --lookback-days 30 \
+            --sensitivity medium \
+            --models fct_orders,dim_customers
+
+      - name: Generate test suggestions
+        run: |
+          python agents/test_writer.py \
+            --target prod
+
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-scan-${{ github.run_number }}
+          path: output/
+          retention-days: 30
+
+      - name: Notify Slack
+        if: always()
+        run: |
+          STATUS="${{ job.status }}"
+          curl -X POST "$SLACK_WEBHOOK_URL" \
+            -H 'Content-Type: application/json' \
+            -d "{
+              \"text\": \"Data Quality Scan ${STATUS}: Run #${{ github.run_number }}\",
+              \"blocks\": [{
+                \"type\": \"section\",
+                \"text\": {
+                  \"type\": \"mrkdwn\",
+                  \"text\": \"*Nightly Quality Scan* — ${STATUS}\\nRun: <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|#${{ github.run_number }}>\"
+                }
+              }]
+            }"

@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: qa_column_quality_scores
+    description: >
+      Daily column-level quality scores across all monitored schemas.
+      Tracks null rates, distinct counts, and data types for trend analysis.
+    columns:
+      - name: quality_check_id
+        description: Surrogate key for each quality check record
+        tests:
+          - unique
+          - not_null
+      - name: check_date
+        description: Date the quality check was performed
+        tests:
+          - not_null
+
+  - name: qa_test_results_history
+    description: >
+      Historical record of dbt test results, enabling pass/fail trend
+      analysis and test coverage reporting.
+    columns:
+      - name: result_id
+        description: Surrogate key for each test result
+        tests:
+          - unique
+          - not_null
+      - name: status
+        description: Test result status
+        tests:
+          - accepted_values:
+              values: ['pass', 'fail', 'warn', 'error']
+
+  - name: qa_freshness_sla
+    description: >
+      Source freshness monitoring against defined SLAs.
+      Updated by the anomaly detection agent on each run.
+
+sources:
+  - name: quality_metadata
+    description: Metadata tables written by the agentic quality pipeline
+    schema: DATA_QUALITY
+    tables:
+      - name: dbt_test_results
+        description: Raw test results ingested after each dbt test run

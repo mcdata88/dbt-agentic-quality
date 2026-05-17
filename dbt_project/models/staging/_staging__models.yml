@@ -1,0 +1,44 @@
+version: 2
+
+sources:
+  - name: example
+    description: Example source for demonstration
+    schema: RAW
+    tables:
+      - name: orders
+        description: Raw orders from transactional system
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: { count: 12, period: hour }
+          error_after: { count: 24, period: hour }
+        columns:
+          - name: id
+            tests:
+              - unique
+              - not_null
+
+models:
+  - name: stg_example__orders
+    description: Cleaned and renamed orders from example source
+    columns:
+      - name: order_id
+        description: Primary key
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: FK to customers
+        tests:
+          - not_null
+      - name: order_status
+        description: Current status of the order
+        tests:
+          - accepted_values:
+              values: ['pending', 'processing', 'shipped', 'delivered', 'cancelled']
+      - name: order_amount
+        description: Total order value in USD
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100000
